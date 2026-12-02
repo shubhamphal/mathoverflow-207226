@@ -1,0 +1,17 @@
+{
+  "challenge_module": "Challenge",
+  "solution_module": "Solution",
+  "theorem_names": [
+    "Mathoverflow207226.mathoverflow_207226",
+    "Mathoverflow207226.not_forall_exists_primitive_supplement",
+    "Mathoverflow207226.exists_subgroup_no_bounded_basis_normalClosure",
+    "Mathoverflow207226.finiteIndex_exists_primitive_supplement",
+    "Mathoverflow207226.normal_exists_primitive_supplement"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ],
+  "enable_nanoda": true
+}

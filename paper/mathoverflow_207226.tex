@@ -1,0 +1,313 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{array}
+\usepackage[expansion=false]{microtype}
+\usepackage{booktabs}
+\usepackage[margin=1.1in]{geometry}
+\usepackage[hidelinks]{hyperref}
+
+\setlength{\emergencystretch}{1.5em}
+\raggedbottom
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{question}[theorem]{Question}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\leandus}{\textunderscore\allowbreak}
+\newcommand{\leandecl}[2]{{\let\_\leandus\texttt{#1}} (line~#2)}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\cE}{\mathcal{E}}
+\newcommand{\cR}{\mathcal{R}}
+\newcommand{\cS}{\mathcal{S}}
+\newcommand{\cT}{\mathcal{T}}
+\newcommand{\Aut}{\mathrm{Aut}}
+\newcommand{\Hom}{\mathrm{Hom}}
+\newcommand{\Stab}{\mathrm{Stab}}
+\newcommand{\supp}{\mathrm{supp}}
+\newcommand{\res}{\mathrm{res}}
+\newcommand{\dist}{\mathrm{dist}}
+\newcommand{\pr}{\mathrm{par}}
+\newcommand{\im}{\mathrm{im}}
+\newcommand{\id}{\mathrm{id}}
+\newcommand{\ab}{\mathrm{ab}}
+\newcommand{\ncl}[2]{\langle\!\langle #1 \rangle\!\rangle_{#2}}
+
+\title[Unbounded Basis Supplements in a Countable-Rank Free Group]{Unbounded Basis Supplements for Co-Monogenic Subgroups\\of a Countable-Rank Free Group}
+
+\author{Shubham Milind Phal}
+\author{Gemini (Google DeepMind)}
+\date{December 2026}
+
+\subjclass[2020]{Primary 20E05; Secondary 20E07, 20F05}
+\keywords{Countable-rank free groups, primitive elements, free bases, P.~Hall's Eulerian function, Schreier transversals, Nielsen automorphisms, Lean~4 formalization}
+
+\begin{document}
+
+\begin{abstract}
+Let $F$ be a free group of countably infinite rank $\aleph_0$. Answering Question~207226 posed by Pablo on MathOverflow in 2015, we prove that there is no finite constant $K$ such that every subgroup $H \le F$ satisfying $\langle H \cup \{a\} \rangle = F$ for some $a \in F$ also satisfies $\langle H \cup B_0 \rangle = F$ for some free basis $B$ of $F$ and some subset $B_0 \subseteq B$ with $|B_0| \le K$; in particular, one cannot take $K = 1$. More strongly, for every integer $K \ge 0$ we construct a subgroup $H_K \le F$ and an element $a_K \in F$ with $\langle H_K \cup \{a_K\} \rangle = F$ such that for every free basis $B$ of $F$ and every subset $B_0 \subseteq B$ of size $|B_0| \le K$, even the subgroup $\langle H_K \cup \ncl{B_0}{F} \rangle$ obtained by adjoining the full normal closure of $B_0$ in $F$ has index at least~$5$ in~$F$. The construction intersects point-stabilizer preimages over all epimorphisms $F \twoheadrightarrow A_5$ whose restrictions to a finite-rank prefix $F_{N_0}$ lie in a system of $\Aut(A_5)$-orbit representatives, combining P.~Hall's direct-power lemma with an explicit geodesic Schreier spanning-tree basis preserving root self-loops and a uniform-fiber counting estimate on $\Hom(M, A_5)$. Conversely, we show that both infinite index and non-normality of $H_K$ are essential: $K = 1$ always suffices when $[F : H] < \infty$ and when $H \trianglelefteq F$. All results are formalized in Lean~4 over two Mathlib modules.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction and Main Results}\label{sec:intro}
+
+\subsection{Background and problem statement}
+Let $F$ be a free group of countably infinite rank $\aleph_0$, with standard free basis $X = \{x_0, x_1, x_2, \dots\}$. Call a subgroup $H \le F$ \emph{co-monogenic} in $F$ if $\langle H \cup \{a\} \rangle = F$ for some $a \in F$, and call an element of $F$ \emph{primitive} if it lies in some free basis of~$F$. In May 2015, Pablo~\cite{MO207226} posed the following question on MathOverflow (with $K$ explicitly required to be a finite integer independent of~$H$).
+
+\begin{question}[{MathOverflow~207226 \cite{MO207226}}]\label{q:mo}
+Let $F$ be a free group of rank $\aleph_0$ and let $H \le F$ be a subgroup such that $\langle H \cup \{a\} \rangle = F$ for some $a \in F$. Must there exist a free basis $B$ of $F$ and a subset $B_0 \subseteq B$ with $|B_0| \le K$, for some absolute finite constant~$K$, such that $\langle H \cup B_0 \rangle = F$? Can one take $K = 1$?
+\end{question}
+
+For each individual co-monogenic subgroup $H \le F$ with $\langle H \cup \{a\} \rangle = F$, taking $B_0 = \supp_X(a) \subseteq X$ (the finite set of standard generators occurring in $a$) already satisfies $\langle H \cup B_0 \rangle = F$, so
+\[
+  \kappa(H) := \min\bigl\{|B_0| : B \text{ a free basis of } F,\; B_0 \subseteq B \text{ finite},\; \langle H \cup B_0 \rangle = F\bigr\}
+\]
+is always finite and bounded by $|\supp_X(a)|$. Question~\ref{q:mo} asks whether $\kappa(H)$ is uniformly bounded across all co-monogenic $H \le F$, and whether $\kappa(H) \le 1$ always holds.
+
+Passing from finite rank to rank $\aleph_0$ introduces a genuine structural dichotomy. In a finite-rank free group $F_n$ ($n \ge 2$), P.~Hall's Eulerian functions~\cite{PHall1936} and the Neumann--Neumann theory of $T$-systems~\cite{NeumannNeumann1951} (studied in connection with Nielsen transformations and primitive elements by Dunwoody~\cite{Dunwoody1970}, Evans~\cite{Evans1989}, Lubotzky--Pak~\cite{LubotzkyPak2001}, and Button--Chiodo--Zeron-Medina Laris~\cite{BCZ2016}) produce finite-index co-monogenic subgroups whose basis-supplement size grows linearly with~$n$ (Remark~\ref{rem:finrank}). In rank $\aleph_0$, however, the infinitely many generators outside $\supp_X(a)$ collapse \emph{every} finite-index obstruction: whenever $[F : H] < \infty$ and $\langle H \cup \{a\} \rangle = F$, two distinct generators $x_i, x_j \notin \supp_X(a)$ satisfy $x_i x_j^{-1} \in H$, making $x_i x_j^{-1} a$ a single primitive supplement with $\kappa(H) \le 1$ (Theorem~\ref{thm:pos}(1)). Likewise, every normal co-monogenic subgroup $H \trianglelefteq F$ satisfies $\kappa(H) \le 1$ (Theorem~\ref{thm:pos}(2)). Any counterexample to Question~\ref{q:mo} must therefore have infinite index, be non-normal, and avoid factoring through any single finite quotient of~$F$.
+
+\subsection{Main results}
+Because $F^{\ab} \cong \Z^{(\N)}$ has rank $\aleph_0$, every free basis of $F$ is countably infinite and may be indexed bijectively by~$\N$. We resolve both parts of Question~\ref{q:mo} in the negative, even if one adjoins the full normal closure $\ncl{B_0}{F}$ of $B_0$ in~$F$.
+
+\begin{theorem}[{\leandecl{exists\_subgroup\_no\_bounded\_basis\_normalClosure}{1490}}]\label{thm:main}
+Let $F$ denote a free group of countably infinite rank $\aleph_0$. For every integer $K \ge 0$, there exist a subgroup $H \le F$ and an element $a \in F$ with $\langle H \cup \{a\} \rangle = F$ such that for every free basis $B$ of $F$ and every subset $B_0 \subseteq B$ with $|B_0| \le K$,
+\[
+  \bigl\langle H \cup \ncl{B_0}{F} \bigr\rangle \ne F.
+\]
+In fact, there exists an epimorphism $\Psi : F \twoheadrightarrow A_5$ satisfying $B_0 \subseteq \ker\Psi$, $\Psi(H) \le \Stab_{A_5}(4) \cong A_4$, and $\Psi(a) = (0\,1\,2\,3\,4) \notin \Stab_{A_5}(4)$, so that $[F : \langle H \cup \ncl{B_0}{F} \rangle] \ge 5$.
+\end{theorem}
+
+\begin{corollary}[{Disproof of Question~\ref{q:mo}; \leandecl{mathoverflow\_207226}{1666}, \leandecl{not\_forall\_exists\_primitive\_supplement}{1681}}]\label{cor:mo}
+Let $F$ be a free group of rank $\aleph_0$.
+\begin{enumerate}
+  \item There is no integer $K \ge 0$ such that every co-monogenic subgroup $H \le F$ admits a free basis $B$ of $F$ and a subset $B_0 \subseteq B$ with $|B_0| \le K$ and $\langle H \cup B_0 \rangle = F$.
+  \item In particular, $K = 1$ fails: there exists a co-monogenic subgroup $H \le F$ such that $\langle H \cup \{b\} \rangle \ne F$ for every primitive element $b \in F$.
+\end{enumerate}
+\end{corollary}
+
+In Theorem~\ref{thm:main}, $a$ lies in the prefix subgroup $F_{N_0} = \langle x_0, \dots, x_{N_0-1} \rangle$ with $N_0 = 6K + 61$, so $K + 1 \le \kappa(H) \le 6K + 61$; using the maximal-subgroup lattice of $A_5$ tightens the prefix rank to $N_0 \le 3K + 2$ for every $K \ge 0$ and to $N_0 = 4$ for $K = 1$ (Remark~\ref{rem:euler}). Complementing Theorem~\ref{thm:main}, we prove that neither infinite index nor non-normality can be dropped.
+
+\begin{theorem}[{Positive companions for $K = 1$; \leandecl{finiteIndex\_exists\_primitive\_supplement}{1751}, \leandecl{normal\_exists\_primitive\_supplement}{2003}}]\label{thm:pos}
+Let $F$ be a free group of rank $\aleph_0$ and let $H \le F$ satisfy $\langle H \cup \{a\} \rangle = F$ for some $a \in F$. If either \textup{(1)} $[F : H] < \infty$ or \textup{(2)} $H \trianglelefteq F$, then there exist a free basis $B$ of $F$ and an element $b \in B$ such that $\langle H \cup \{b\} \rangle = F$.
+\end{theorem}
+
+\subsection{Proof strategy}
+To prevent infinite-rank collapse while retaining P.~Hall's direct-power surjectivity on every finite truncation $F_n = \langle x_0, \dots, x_{n-1} \rangle$ ($n \ge N_0 = 6K + 61$), we fix a complete set $\cR_0$ of $\Aut(A_5)$-orbit representatives of epimorphisms $F_{N_0} \twoheadrightarrow A_5$, choose $a \in F_{N_0}$ mapping to $\sigma = (0\,1\,2\,3\,4)$ under every $\varphi \in \cR_0$, and set $H := \bigcap_{\Psi \in \cR_\infty} \Psi^{-1}(U)$, where $U = \Stab_{A_5}(4)$ and $\cR_\infty = \{\Psi \in \Hom(F, A_5) : \Psi|_{F_{N_0}} \in \cR_0\}$. For every $n \ge N_0$, the extensions $\cR_n = \{\psi \in \Hom(F_n, A_5) : \psi|_{F_{N_0}} \in \cR_0\}$ remain surjective and pairwise $\Aut(A_5)$-inequivalent (Section~\ref{sec:a5}), so $F_n = \langle (H \cap F_n) \cup \{a\} \rangle$ and hence $F = \langle H \cup \{a\} \rangle$, even though $[F : H] = \infty$. Conversely, given any free basis $B$ and $B_0 \subseteq B$ with $|B_0| \le K$, we capture $B_0$ and $F_{N_0}$ inside a finite-subset span $M = \langle B_J \rangle$ of rank $m = |J|$; an explicit geodesic Schreier transversal for $F/M$ yields a size-$m$ free basis of $M$ containing the root self-loops $x_0, \dots, x_{N_0-1}$, so restriction $\Hom(M, A_5) \to A_5^{N_0}$ has uniform fibers of size $60^{m - N_0}$. Canceling $60^{m - N_0}$ leaves the $m$-independent inequality $2^{60} \cdot 30^{N_0} < 60^{N_0 - K}$, producing a homomorphism killing $B_0$ and surjecting onto $A_5$ on $F_{N_0}$, which adjusts by $\Aut(A_5)$ into $\cR_\infty$ (Section~\ref{sec:disproof}). Section~\ref{sec:pos} proves Theorem~\ref{thm:pos} via Nielsen automorphisms, and Section~\ref{sec:lean} summarizes the Lean~4 formalization.
+
+\section{Preliminaries on \texorpdfstring{$A_5$}{A5} and P.~Hall's Direct-Power Lemma}\label{sec:a5}
+
+Let $A_5 \le S_5$ be the alternating group on $\{0, 1, 2, 3, 4\}$, of order $|A_5| = 60$ (\leandecl{card\_A5}{37}). It is non-abelian and simple (in particular, $Z(A_5) = \{1\}$ and $|A_5| > 1$; \leandecl{center\_A5\_eq\_bot}{49}, \leandecl{nontrivial\_A5}{52}) and is generated by its $3$-cycles. By Lagrange's theorem, every proper subgroup $Q < A_5$ has index at least~$2$ and satisfies $|Q| \le 30$ (\leandecl{natCard\_proper\_subgroup\_A5\_le}{57}). Writing $(a\,b\,c) = (a\,b)(b\,c)$ (\leandecl{threeCycleA5}{89}, composed right-to-left), define
+\[
+  U := \{g \in A_5 : g(4) = 4\} \cong A_4,
+  \qquad
+  \sigma := (0\,1\,2)(2\,3\,4) = (0\,1\,2\,3\,4) \in A_5
+\]
+(\leandecl{stabFour}{77}, \leandecl{sigmaA5}{96}). Then $\sigma(4) = 0 \ne 4$ (\leandecl{sigmaA5\_apply\_four}{99}), so $\sigma \notin U$ (\leandecl{sigmaA5\_notMem\_stabFour}{109}).
+
+\begin{lemma}[{\leandecl{closure\_stabFour\_union\_conj\_eq\_top}{131}}]\label{lem:stab-conj}
+In $A_5$, one has $\langle U \cup \sigma U \sigma^{-1} \rangle = A_5$.
+\end{lemma}
+
+\begin{proof}
+Put $C := \langle U \cup \sigma U \sigma^{-1} \rangle$. Every $h \in A_5$ with $h(0) = 0$ satisfies $(\sigma^{-1} h \sigma)(4) = \sigma^{-1}(h(0)) = 4$, so $h \in \sigma U \sigma^{-1} \le C$ (\leandecl{mem\_conj\_stabFour\_of\_fix\_zero}{115}). Let $g \in A_5$ be any $3$-cycle. If $g(4) = 4$ or $g(0) = 0$, then $g \in C$. Otherwise $\supp(g) = \{0, 4, x\}$ with $x \in \{1, 2, 3\}$. Choose $y \in \{1, 2, 3\} \setminus \{x\}$ and set $u := (0\,y\,x) \in U$ and $v := (4\,x\,y) \in \sigma U \sigma^{-1}$. Then $w := u v u^{-1} \in C$ sends $4 \mapsto 0 \mapsto x \mapsto 4$ and fixes $\{1, 2, 3\} \setminus \{x\}$, so $w = (4\,0\,x)$. Since $g$ is a $3$-cycle with support $\{0, 4, x\}$, either $g = w$ (if $g(4) = 0$) or $g = w^{-1}$ (if $g(4) = x$), hence $g \in C$. As $3$-cycles generate $A_5$, $C = A_5$.
+\end{proof}
+
+\begin{corollary}[{\leandecl{closure\_pi\_stabFour\_union\_diag\_eq\_top}{553}}]\label{cor:diag}
+For every finite set $I$, the subgroup $U^I$ and the diagonal tuple $\Delta(\sigma) := (\sigma)_{i \in I}$ generate $A_5^I$.
+\end{corollary}
+
+\begin{proof}
+Set $C := \langle U^I \cup \{\Delta(\sigma)\} \rangle$, and for $i \in I$ let $\varepsilon_i : A_5 \hookrightarrow A_5^I$ be the $i$-th coordinate embedding (\leandecl{piSingleHom}{337}). For all $u \in U$, $\varepsilon_i(u) \in U^I \le C$ and $\varepsilon_i(\sigma u \sigma^{-1}) = \Delta(\sigma) \varepsilon_i(u) \Delta(\sigma)^{-1} \in C$, so $\varepsilon_i(A_5) \le C$ by Lemma~\ref{lem:stab-conj}. Since $I$ is finite, the subgroups $\varepsilon_i(A_5)$ generate $A_5^I$, giving $C = A_5^I$.
+\end{proof}
+
+\begin{lemma}[{P.~Hall \cite[Section~1]{PHall1936}; \leandecl{hall\_product\_surjective}{377}}]\label{lem:hall}
+Let $Q$ be a group, $I$ a finite set, and $\{\varphi_i : Q \twoheadrightarrow A_5\}_{i \in I}$ epimorphisms such that $\varphi_j \ne \alpha \circ \varphi_i$ for all distinct $i, j \in I$ and all $\alpha \in \Aut(A_5)$. Then $\Pi : Q \to A_5^I$, $\Pi(q) := (\varphi_i(q))_{i \in I}$, is surjective.
+\end{lemma}
+
+\begin{proof}
+Induct on $|I|$; $|I| = 0$ is trivial. Given $i_\star \in I$, put $I' := I \setminus \{i_\star\}$, assume $\Pi_0 : Q \twoheadrightarrow A_5^{I'}$ is surjective, and set $N_2 := \{\varphi_{i_\star}(q) : q \in \ker\Pi_0\} \le A_5$. Surjectivity of $\varphi_{i_\star}$ implies $N_2 \trianglelefteq A_5$, so by simplicity either $N_2 = A_5$ or $N_2 = \{1\}$. If $N_2 = A_5$, then for any $u \in A_5^I$ pick $q_1 \in Q$ with $\Pi_0(q_1) = u|_{I'}$ and $q_2 \in \ker\Pi_0$ with $\varphi_{i_\star}(q_2) = u_{i_\star} \varphi_{i_\star}(q_1)^{-1}$, giving $\Pi(q_2 q_1) = u$.
+
+If instead $N_2 = \{1\}$, then $\ker\Pi_0 \le \ker\varphi_{i_\star}$, so $\varphi_{i_\star} = \beta \circ \Pi_0$ for a unique epimorphism $\beta : A_5^{I'} \twoheadrightarrow A_5$. For each $j \in I'$, $\beta(\varepsilon_j(A_5)) \trianglelefteq A_5$ is either $\{1\}$ or $A_5$. Since the coordinate subgroups $\varepsilon_j(A_5)$ generate $A_5^{I'}$ (\leandecl{pi\_eq\_of\_comp\_mulSingle\_eq}{347}) and $|A_5| > 1$, some $j_0 \in I'$ has $\beta(\varepsilon_{j_0}(A_5)) = A_5$, making $\alpha := \beta \circ \varepsilon_{j_0} \in \Aut(A_5)$ (as $A_5$ is finite). For every $j \in I' \setminus \{j_0\}$, $\beta(\varepsilon_j(A_5))$ centralizes $\alpha(A_5) = A_5$ and is therefore trivial since $Z(A_5) = \{1\}$. Hence $\beta(v) = \alpha(v_{j_0})$ for all $v \in A_5^{I'}$, giving $\varphi_{i_\star} = \alpha \circ \varphi_{j_0}$ with $j_0 \ne i_\star$, a contradiction.
+\end{proof}
+
+\section{Schreier Root-Loop Bases and Proof of Theorem~\ref{thm:main}}\label{sec:disproof}
+
+\subsection{Explicit geodesic Schreier basis preserving root self-loops}
+Let $F$ be the free group on $X = \{x_n : n \in \N\}$ and let $M \le F$ be any subgroup. On the left-coset space $F/M$ with left action $g \cdot (h M) = (g h) M$ and basepoint $o := 1 M$ (\leandecl{cosetBase}{683}, stabilizer~$M$ by \leandecl{smul\_cosetBase\_eq}{685} and \leandecl{mem\_of\_smul\_cosetBase\_eq}{691}), form the Schreier graph with edges $(n, \varepsilon) \in \N \times \{\pm 1\}$ from $a$ to $x_n^\varepsilon \cdot a$ (\leandecl{cosetStep}{697}) and $d$-step reachability from~$o$ (\leandecl{cosetReach}{700}). Word induction (\leandecl{mk\_cons\_eq}{631}) shows every $a \in F/M$ is reachable (\leandecl{coset\_exists\_reach}{704}), with least distance $\dist(a) \in \N$ (\leandecl{cosetDist}{726}) satisfying $\dist(a) = 0 \iff a = o$ (\leandecl{cosetDist\_eq\_zero\_iff}{737}). For each $a \ne o$, select a parent $\pr(a) = (b, n, \varepsilon)$ with $\dist(b) + 1 = \dist(a)$ and $x_n^\varepsilon \cdot b = a$ (\leandecl{coset\_exists\_parent}{748}, \leandecl{cosetParent}{765}, \leandecl{cosetParent\_spec}{769}).
+
+Call $(a, n) \in (F/M) \times \N$ a \emph{tree edge} (\leandecl{isTreeEdge}{776}) if either $x_n \cdot a \ne o$ and $\pr(x_n \cdot a) = (a, n, +1)$, or $a \ne o$ and $\pr(a) = (x_n \cdot a, n, -1)$. Define $t : F/M \to F$ (\leandecl{treeWordAux}{787}, \leandecl{treeWord}{800}) recursively on $\dist(a)$ by $t(o) := 1$ (\leandecl{treeWord\_root}{803}) and $t(a) := x_n^\varepsilon t(b)$ when $\pr(a) = (b, n, \varepsilon)$ (\leandecl{treeWord\_step}{811}). Then $t(a) \cdot o = a$ for all $a$ (\leandecl{treeWord\_smul\_root}{838}), and $t(x_n \cdot a) = x_n t(a)$ for every tree edge $(a, n)$ (\leandecl{treeWord\_of\_isTreeEdge}{854}). Set $\cE(M) := \{(a, n) \in (F/M) \times \N : (a, n) \text{ is not a tree edge}\}$ (\leandecl{SchreierIdx}{871}), and for $e = (a, n) \in \cE(M)$ define $\gamma(e) := t(x_n \cdot a)^{-1} x_n t(a) \in M$ (\leandecl{schreierLoop\_mem}{866}, \leandecl{schreierGen}{874}).
+
+\begin{proposition}[{Schreier basis with root loops \cite{LyndonSchupp1977,Schreier1927}; \leandecl{not\_isTreeEdge\_root\_of\_mem}{780}, \leandecl{schreierBasis}{879}, \leandecl{schreierBasis\_root\_loop}{1026}}]\label{prop:schreier}
+For every subgroup $M \le F$:
+\begin{enumerate}
+  \item the family $\{\gamma(e) : e \in \cE(M)\}$ is a free basis of~$M$;
+  \item for every $k \in \N$ with $x_k \in M$, the pair $e_k := (o, k)$ lies in $\cE(M)$ and $\gamma(e_k) = x_k$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+For~(2), $x_k \in M$ gives $x_k \cdot o = o$, so $(o, k)$ cannot satisfy either clause of a tree edge, and $\gamma(o, k) = t(o)^{-1} x_k t(o) = x_k$.
+
+For~(1), let $Y$ be any group and $f : \cE(M) \to Y$ any map. Equip $W := Y^{F/M} \times F$ (\leandecl{CocycleProd}{627}) with the semidirect product $(u_1, g_1)(u_2, g_2) := (a \mapsto u_1(g_2 \cdot a) u_2(a),\, g_1 g_2)$, and let $\Theta : F \to W$, $\Theta(g) = (c_g, g)$, be the unique homomorphism sending $x_n$ to $(u^{(n)}, x_n)$, where $u^{(n)}(a) := 1$ if $(a, n)$ is a tree edge and $u^{(n)}(a) := f(a, n)$ otherwise. The cocycle rule $c_{g_1 g_2}(a) = c_{g_1}(g_2 \cdot a) c_{g_2}(a)$ and induction on $\dist(b)$ yield $c_{t(b)}(o) = 1$ for all $b \in F/M$: if $\pr(b) = (p, n, \varepsilon)$, then $c_{t(b)}(o) = c_{x_n^\varepsilon}(p)$, which equals $u^{(n)}(p) = 1$ for $\varepsilon = +1$ and $u^{(n)}(b)^{-1} = 1$ for $\varepsilon = -1$. Since $M$ fixes $o$, $\Phi : M \to Y$, $\Phi(m) := c_m(o)$, is a homomorphism, and for $e = (a, n) \in \cE(M)$,
+\[
+  \Phi(\gamma(e)) = c_{t(x_n \cdot a)^{-1}}(x_n \cdot a)\, c_{x_n}(a)\, c_{t(a)}(o)
+  = c_{t(x_n \cdot a)}(o)^{-1}\, u^{(n)}(a) \cdot 1 = f(e).
+\]
+Conversely, given any homomorphism $\Phi' : M \to Y$ with $\Phi'(\gamma(e)) = f(e)$ for all $e \in \cE(M)$, the map $\Theta' : F \to W$, $\Theta'(g) := (a \mapsto \Phi'(t(g \cdot a)^{-1} g t(a)),\, g)$, is a homomorphism agreeing with $\Theta$ on every $x_n$ (as $t(x_n \cdot a) = x_n t(a)$ on tree edges), so $\Theta' = \Theta$ and evaluating on $m \in M$ at $o$ gives $\Phi'(m) = c_m(o) = \Phi(m)$.
+\end{proof}
+
+\subsection{Uniform-fiber counting and the main disproof}
+
+\begin{lemma}[{\leandecl{exists\_hom\_killing\_B0\_surj\_prefix}{1123}}]\label{lem:fiber}
+Fix $K \ge 0$ and $N_0 := 6K + 61$. For every free basis $B = \{b_i : i \in \N\}$ of $F$ and every subset $B_0 \subseteq \N$ with $|B_0| \le K$, there exists $\Phi \in \Hom(F, A_5)$ such that $\Phi(b_i) = 1$ for all $i \in B_0$ and $\langle \Phi(x_0), \dots, \Phi(x_{N_0-1}) \rangle = A_5$.
+\end{lemma}
+
+\begin{proof}
+Choose a finite index set $J \subseteq \N$ containing $B_0$ and the $B$-supports of $x_0, \dots, x_{N_0-1}$ (\leandecl{exists\_finset\_superset\_closure}{1079}), so $x_0, \dots, x_{N_0-1} \in M := \langle b_j : j \in J \rangle$, and write $m := |J|$. Now $M$ has free basis $\{b_j : j \in J\}$ (\leandecl{finsetSubgroupBasis}{1041}, extending maps $J \to Y$ by $1$ outside $J$) and also free basis $\{\gamma(e) : e \in \cE(M)\}$ by Proposition~\ref{prop:schreier}(1). Thus $S_2^{\cE(M)} \cong \Hom(M, S_2) \cong S_2^J$, forcing $\cE(M)$ to be finite of cardinality $|\cE(M)| = m$. By Proposition~\ref{prop:schreier}(2), $\ell : \{0, \dots, N_0 - 1\} \hookrightarrow \cE(M)$, $\ell(k) := (o, k)$, embeds $\{x_0, \dots, x_{N_0-1}\}$ into this basis, so $N_0 \le m$, $|\cE(M) \setminus \im(\ell)| = m - N_0$, and every fiber of $\res : \Hom(M, A_5) \to A_5^{N_0}$, $\res(\psi) := (\psi(x_0), \dots, \psi(x_{N_0-1}))$, has exact size $60^{m - N_0}$.
+
+Define $\cS_1 := \{\psi \in \Hom(M, A_5) : \psi(b_i) = 1\ \forall\, i \in B_0\}$ and $\cS_2 := \{\psi \in \Hom(M, A_5) : \langle \res(\psi) \rangle \ne A_5\}$. Using the basis $\{b_j : j \in J\}$ and $B_0 \subseteq J$, $|\cS_1| = 60^{m - |B_0|} \ge 60^{m - K}$. Conversely, every $g_0 \in A_5^{N_0}$ with $\langle g_0 \rangle \ne A_5$ lies in $s^{N_0}$ for $s = \langle g_0 \rangle \subseteq A_5$ of size $|s| \le 30$; as $A_5$ has $2^{60}$ subsets, there are at most $2^{60} \cdot 30^{N_0}$ such tuples, giving $|\cS_2| \le 2^{60} \cdot 30^{N_0} \cdot 60^{m - N_0}$. Since $60 \le 2^6$ and $N_0 = 6K + 61$, we have $2^{60} \cdot 60^K \le 2^{6K + 60} < 2^{N_0}$, hence $2^{60} \cdot 30^{N_0} < 60^{N_0 - K}$ and
+\[
+  |\cS_2| \le 2^{60} \cdot 30^{N_0} \cdot 60^{m - N_0}
+  < 60^{N_0 - K} \cdot 60^{m - N_0} = 60^{m - K} \le |\cS_1|.
+\]
+Pick $\psi_0 \in \cS_1 \setminus \cS_2$ and extend it on $B$ to $\Phi \in \Hom(F, A_5)$ by $\Phi(b_i) := \psi_0(b_i)$ for $i \in J$ and $\Phi(b_i) := 1$ for $i \notin J$. Then $\Phi|_M = \psi_0$, so $\Phi$ kills $\{b_i : i \in B_0\}$ and $\langle \Phi(x_0), \dots, \Phi(x_{N_0-1}) \rangle = \langle \res(\psi_0) \rangle = A_5$.
+\end{proof}
+
+For $n \ge 0$, let $F_n$ be the free group on $\{0, \dots, n - 1\}$ with inclusion $\iota_n : F_n \to F$ (\leandecl{prefixIncl}{1428}), and for $m \le n$ let $\iota_{m,n} : F_m \to F_n$ (\leandecl{prefixCast}{1431}) satisfy $\iota_n \circ \iota_{m,n} = \iota_m$ (\leandecl{prefixIncl\_comp\_cast}{1434}).
+
+\begin{proof}[Proof of Theorem~\ref{thm:main} and Corollary~\ref{cor:mo}]
+Fix $K \ge 0$ and $N_0 := 6K + 61$. Under the equivalence relation $\varphi_1 \sim \varphi_2 \iff \exists\, \alpha \in \Aut(A_5),\; \varphi_2 = \alpha \circ \varphi_1$ (\leandecl{autEquiv}{1442}), pick a complete system of orbit representatives $\cR_0 \subseteq \Hom(F_{N_0}, A_5)$ for the epimorphisms $F_{N_0} \twoheadrightarrow A_5$ (\leandecl{exists\_orbit\_reps}{1445}). Since $\cR_0$ is finite, Lemma~\ref{lem:hall} supplies $w_0 \in F_{N_0}$ with $\varphi(w_0) = \sigma$ for all $\varphi \in \cR_0$. Put $a := \iota_{N_0}(w_0) \in F$, $\cR_\infty := \{\Psi \in \Hom(F, A_5) : \Psi \circ \iota_{N_0} \in \cR_0\}$, and $H := \bigcap_{\Psi \in \cR_\infty} \Psi^{-1}(U) \le F$.
+
+To prove $L := \langle H \cup \{a\} \rangle = F$, fix $m \in \N$, set $n := \max(N_0, m + 1)$, and consider the finite set $\cR_n := \{\psi \in \Hom(F_n, A_5) : \psi \circ \iota_{N_0,n} \in \cR_0\}$. Every $\psi \in \cR_n$ is surjective, and if $\psi_2 = \alpha \circ \psi_1$ for $\psi_1, \psi_2 \in \cR_n$ and $\alpha \in \Aut(A_5)$, then $\psi_2 \circ \iota_{N_0,n} = \alpha \circ (\psi_1 \circ \iota_{N_0,n})$ forces $\psi_1 \circ \iota_{N_0,n} = \psi_2 \circ \iota_{N_0,n}$ (as both lie in $\cR_0$) and then $\alpha = \id_{A_5}$ (by surjectivity), so $\psi_1 = \psi_2$. Hence $\Pi_n : F_n \to A_5^{\cR_n}$ is surjective by Lemma~\ref{lem:hall}. Set $w_n := \iota_{N_0,n}(w_0)$ and $H_n := \Pi_n^{-1}(U^{\cR_n}) \le F_n$. Then $\Pi_n(w_n) = \Delta(\sigma)$, so $\Pi_n(\langle H_n \cup \{w_n\} \rangle) = A_5^{\cR_n}$ by Corollary~\ref{cor:diag}; as $\ker\Pi_n \le H_n$, we obtain $\langle H_n \cup \{w_n\} \rangle = F_n$. Every $\Psi \in \cR_\infty$ satisfies $\Psi \circ \iota_n \in \cR_n$, so $\iota_n(H_n) \subseteq H \subseteq L$ and $\iota_n(w_n) = a \in L$; hence $x_m \in \iota_n(F_n) \subseteq L$.
+
+Now let $B = \{b_i : i \in \N\}$ be any free basis of $F$ and $B_0 \subseteq \N$ satisfy $|B_0| \le K$. Lemma~\ref{lem:fiber} yields $\Phi \in \Hom(F, A_5)$ killing $\{b_i : i \in B_0\}$ with $\Phi \circ \iota_{N_0}$ surjective. Write $\Phi \circ \iota_{N_0} = \alpha \circ \varphi_0$ with $\varphi_0 \in \cR_0$ and $\alpha \in \Aut(A_5)$, and set $\Psi := \alpha^{-1} \circ \Phi : F \twoheadrightarrow A_5$. Then $\Psi \circ \iota_{N_0} = \varphi_0 \in \cR_0$, so $\Psi \in \cR_\infty$ and $\Psi(H) \le U$; also $\{b_i : i \in B_0\} \subseteq \ker\Psi \trianglelefteq F$, so $\ncl{\{b_i : i \in B_0\}}{F} \le \ker\Psi$. Therefore $\langle H \cup \ncl{\{b_i : i \in B_0\}}{F} \rangle \le \Psi^{-1}(U)$, which has index $[A_5 : U] = 5$ in $F$ (and misses $a$ since $\Psi(a) = \varphi_0(w_0) = \sigma \notin U$). Corollary~\ref{cor:mo} follows immediately from $B_0 \subseteq \ncl{B_0}{F}$ (and $K = 1$ with singletons).
+\end{proof}
+
+\begin{remark}[Sharp $A_5$ prefix ranks]\label{rem:euler}
+Using the $21$ maximal subgroups of $A_5$ (five $A_4$, six $D_{10}$, ten $S_3$), P.~Hall's Eulerian function~\cite[p.~146]{PHall1936} is $\phi_r(A_5) = 60^r - 5 \cdot 12^r - 6 \cdot 10^r - 10 \cdot 6^r + 20 \cdot 3^r + 60 \cdot 2^r - 60$. The inequality $60^{N_0} - \phi_{N_0}(A_5) < 60^{N_0 - K}$ replaces $2^{60} \cdot 30^{N_0} < 60^{N_0 - K}$ and already holds at $N_0 = 3K + 2$ for all $K \ge 0$ (since $60^r - \phi_r(A_5) \le 21 \cdot 12^r$ and $21 \cdot 5^{-(3K+2)} < 60^{-K}$), with $|\cR_0| = \phi_{N_0}(A_5)/120$ (as $|\Aut(A_5)| = |S_5| = 120$) shown in Table~\ref{tab:euler}. In particular, $N_0 = 4$ (with $|\cR_0| = 106{,}549$) already refutes $K = 1$.
+\end{remark}
+
+\begin{table}[ht]
+\centering
+\caption{Exact least $A_5$ prefix rank $N_0$ versus the formalized choice $6K + 61$.}\label{tab:euler}
+\small
+\begin{tabular}{@{}cccc@{}}
+\toprule
+Bound $K$ & Least $A_5$ prefix $N_0$ & Orbit count $|\cR_0| = \phi_{N_0}(A_5)/120$ & Formalized $N_0 = 6K + 61$ \\
+\midrule
+$0$ & $2$ & $19$ & $61$ \\
+$1$ & $4$ & $106{,}549$ & $67$ \\
+$2$ & $7$ & $23{,}325{,}984{,}108$ & $73$ \\
+$3$ & $9$ & $83{,}980{,}534{,}172{,}880$ & $79$ \\
+$K$ & $\le 3K + 2$ & $\phi_{N_0}(A_5)/120$ & $6K + 61$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{remark}[Comparison with finite rank]\label{rem:finrank}
+In a finite-rank free group $F_n$ with $n \ge K + 2$, the finite-index subgroup $H_n = \Pi_0^{-1}(U^{\cR_0})$ already has $\langle H_n \cup \{w_0\} \rangle = F_n$ and $\langle H_n \cup \ncl{B_0}{F_n} \rangle \ne F_n$ for every free basis $B$ of $F_n$ and $|B_0| \le K$, simply by mapping two elements of $B \setminus B_0$ onto a generating pair of $A_5$ (cf.~\cite{BCZ2016,Dunwoody1970,Evans1989,PHall1936,NeumannNeumann1951}). In rank $\aleph_0$, the intermediate rank $m = |J|$ containing $F_{N_0}$ is unbounded, and $[F_n : H \cap F_n] = 5^{|\cR_0| \cdot 60^{n - N_0}}$ grows doubly exponentially in~$n$.
+\end{remark}
+
+\section{Positive Companions: Finite-Index and Normal Subgroups}\label{sec:pos}
+
+We use two elementary Nielsen automorphisms of $F$ \cite{LyndonSchupp1977,MKS1966,Nielsen1921}: for $i \in \N$ and $u \in \langle X \setminus \{x_i\} \rangle$, the automorphism $\tau_{i,u} \in \Aut(F)$ sending $x_i \mapsto x_i u$ and fixing $x_n$ for $n \ne i$ (with inverse $\tau_{i,u^{-1}}$; \leandecl{nielsenRightMul}{1698}), and the involution $\iota_i \in \Aut(F)$ sending $x_i \mapsto x_i^{-1}$ and fixing $x_n$ for $n \ne i$ (\leandecl{nielsenInv}{1808}). Every $\alpha \in \Aut(F)$ gives a free basis $B_\alpha(n) := \alpha(x_n)$, and every $a \in F$ is represented by a word using only indices $k < M$ for some $M \in \N$ (\leandecl{word\_bound}{1733}).
+
+\begin{lemma}[{Euclidean Nielsen reduction; \leandecl{exists\_aut\_of\_zlin\_one}{1818}}]\label{lem:euclid}
+If $e : F \to \Z$ is a homomorphism satisfying $\sum_{k=0}^{M-1} c_k e(x_k) = 1$ for some $M \in \N$ and $c_0, \dots, c_{M-1} \in \Z$, then there exist $\alpha \in \Aut(F)$ and $i \in \N$ with $e(\alpha(x_i)) = 1$.
+\end{lemma}
+
+\begin{proof}
+Induct strongly on $s(e) := \sum_{k=0}^{M-1} |e(x_k)|$. Write $v_k := e(x_k)$. Some $k < M$ has $v_k \ne 0$; if $|v_k| = 1$, take $i = k$ and $\alpha = \id_F$ (if $v_k = 1$) or $\alpha = \iota_k$ (if $v_k = -1$). Otherwise choose $k_0 < M$ with $v_{k_0} \ne 0$ minimizing $|v_{k_0}| \ge 2$. Since $|v_{k_0}| \nmid 1$, there exists $k_1 < M$ with $k_1 \ne k_0$ and $|v_{k_1}| \ge |v_{k_0}|$. Choose $\eta \in \{\pm 1\}$ with $v_{k_1}$ and $\eta v_{k_0}$ of equal sign, and set $\tau := \tau_{k_1, x_{k_0}^{-\eta}} \in \Aut(F)$ and $e' := e \circ \tau$. Then $|e'(x_{k_1})| = |v_{k_1} - \eta v_{k_0}| = |v_{k_1}| - |v_{k_0}| < |v_{k_1}|$, so $s(e') < s(e)$, while $(c_{k_0} + \eta c_{k_1}) v_{k_0} + c_{k_1}(v_{k_1} - \eta v_{k_0}) + \sum_{k \ne k_0, k_1} c_k v_k = 1$. The induction hypothesis yields $\beta \in \Aut(F)$ and $i \in \N$ with $e((\tau \circ \beta)(x_i)) = 1$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:pos}]
+(1) Assume $[F : H] < \infty$ and $\langle H \cup \{a\} \rangle = F$. Choose $M \in \N$ such that $a \in \langle x_0, \dots, x_{M-1} \rangle$. Since $F/H$ is finite, the map $m \mapsto x_{M+m}^{-1} H$ is not injective: pick distinct $i, j \ge M$ with $x_i^{-1} H = x_j^{-1} H$, so $h := x_i x_j^{-1} \in H$. Then $u := x_j^{-1} a \in \langle X \setminus \{x_i\} \rangle$, so $\alpha := \tau_{i,u} \in \Aut(F)$ yields a free basis $B_\alpha$ with $b := B_\alpha(i) = x_i u = h a$, and $\langle H \cup \{b\} \rangle = \langle H \cup \{a\} \rangle = F$.
+
+(2) Assume $H \trianglelefteq F$ and $\langle H \cup \{a\} \rangle = F$. The quotient $\pi : F \twoheadrightarrow F/H$ has cyclic image $\langle \bar{a} \rangle$, where $\bar{a} := \pi(a)$. If $\bar{a}^n = 1$ for some $n \ge 1$, then $[F : H] \le n < \infty$ and~(1) applies. Otherwise $z \mapsto \bar{a}^z$ is an isomorphism $\Z \xrightarrow{\sim} F/H$, giving a homomorphism $e : F \to \Z$ with $\pi(w) = \bar{a}^{e(w)}$ and $e(a) = 1$. Writing $a$ as a word on $\{x_0, \dots, x_{M-1}\}$ expresses $1 = e(a) = \sum_{k=0}^{M-1} c_k e(x_k)$, so Lemma~\ref{lem:euclid} yields $\alpha \in \Aut(F)$ and $i \in \N$ with $e(B_\alpha(i)) = 1$. Then $\pi(B_\alpha(i)) = \bar{a} = \pi(a)$, hence $a B_\alpha(i)^{-1} \in H$ and $\langle H \cup \{B_\alpha(i)\} \rangle = \langle H \cup \{a\} \rangle = F$.
+\end{proof}
+
+\begin{remark}
+No finitely generated subgroup $H \le F$ is co-monogenic (as $F^{\ab} \cong \Z^{(\N)}$ is not finitely generated), so every counterexample in Theorem~\ref{thm:main} necessarily has infinite rank $\aleph_0$ (cf.~\cite{MHall1949,Stallings1983,Takahasi1951}). Likewise, if $H$ contains any element $x_i u$ with $i \notin \supp_X(u) \cup \supp_X(a)$, then $\kappa(H) \le 1$ via the primitive element $x_i u a$.
+\end{remark}
+
+\section{Formal Verification in Lean 4}\label{sec:lean}
+
+All proofs in Sections~\ref{sec:a5}--\ref{sec:pos} are formalized in Lean~4 (\texttt{v4.35.0-rc2}) over Mathlib~\cite{Mathlib2020} in the single file \texttt{Mathoverflow207226.lean} (2,167 lines, 66 declarations in namespace \texttt{Mathoverflow207226}; see Table~\ref{tab:lean}), using only the two imports \texttt{Mathlib.GroupTheory.\allowbreak FreeGroup.\allowbreak IsFreeGroup} and \texttt{Mathlib.GroupTheory.\allowbreak SpecificGroups.\allowbreak Alternating.\allowbreak Simple}. No incomplete proofs, custom axioms, or kernel reflection tactics appear; every exported theorem depends solely on \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}.
+
+\begin{table}[ht]
+\centering
+\caption{Structure of \texttt{Mathoverflow207226.lean} (2,167 lines, 66 declarations).}\label{tab:lean}
+\small
+\begin{tabular}{@{}lrrp{6.8cm}@{}}
+\toprule
+Component & Lines & Decls & Contents \\
+\midrule
+$A_5$ and Hall's lemma & 33--619 & 17 & $U$, $\sigma$, Lemma~\ref{lem:stab-conj}, Corollary~\ref{cor:diag}, P.~Hall's Lemma~\ref{lem:hall} \\
+Schreier and counting & 620--1425 & 35 & Geodesic tree, Proposition~\ref{prop:schreier}, uniform-fiber Lemma~\ref{lem:fiber} \\
+Main disproof & 1426--1693 & 8 & Prefix-pinned orbits, Theorem~\ref{thm:main}, Corollary~\ref{cor:mo} \\
+Positive companions & 1694--2167 & 6 & Nielsen automorphisms, Lemma~\ref{lem:euclid}, Theorem~\ref{thm:pos}, axioms \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{thebibliography}{99}
+\raggedright
+
+\bibitem{BCZ2016}
+J.~Button, M.~Chiodo, and M.~Zeron-Medina Laris, \emph{Transversals as generating sets in finitely generated groups}, Bull.\ Aust.\ Math.\ Soc.\ \textbf{93} (2016), no.~1, 47--60, \texttt{doi:10.1017/S0004972715000982}.
+
+\bibitem{Dunwoody1970}
+M.~J.~Dunwoody, \emph{Nielsen transformations}, in Computational Problems in Abstract Algebra (Proc.\ Conf., Oxford, 1967; J.~Leech, ed.), Pergamon Press, Oxford, 1970, pp.~45--46.
+
+\bibitem{Evans1989}
+M.~J.~Evans, \emph{Primitive elements in free groups}, Proc.\ Amer.\ Math.\ Soc.\ \textbf{106} (1989), no.~2, 313--316, \texttt{doi:10.1090/S0002-9939-1989-0952315-1}.
+
+\bibitem{MHall1949}
+M.~Hall, Jr., \emph{Coset representations in free groups}, Trans.\ Amer.\ Math.\ Soc.\ \textbf{67} (1949), no.~2, 421--432, \texttt{doi:10.1090/S0002-9947-1949-0032642-4}.
+
+\bibitem{PHall1936}
+P.~Hall, \emph{The Eulerian functions of a group}, Quart.\ J.\ Math.\ Oxford Ser.\ \textbf{7} (1936), no.~1, 134--151, \texttt{doi:10.1093/qmath/os-7.1.134}.
+
+\bibitem{LubotzkyPak2001}
+A.~Lubotzky and I.~Pak, \emph{The product replacement algorithm and Kazhdan's property~(T)}, J.\ Amer.\ Math.\ Soc.\ \textbf{14} (2001), no.~2, 347--363, \texttt{doi:10.1090/S0894-0347-00-00356-8}.
+
+\bibitem{LyndonSchupp1977}
+R.~C.~Lyndon and P.~E.~Schupp, \emph{Combinatorial Group Theory}, Ergebnisse der Mathematik und ihrer Grenzgebiete, vol.~89, Springer-Verlag, Berlin--New York, 1977; reprinted in Classics in Mathematics, 2001, \texttt{doi:10.1007/978-3-642-61896-3}.
+
+\bibitem{MKS1966}
+W.~Magnus, A.~Karrass, and D.~Solitar, \emph{Combinatorial Group Theory: Presentations of Groups in Terms of Generators and Relations}, Pure and Applied Mathematics, vol.~13, Interscience Publishers, New York--London--Sydney, 1966.
+
+\bibitem{Mathlib2020}
+The mathlib Community, \emph{The Lean mathematical library}, in Proceedings of the 9th ACM SIGPLAN International Conference on Certified Programs and Proofs (CPP~2020), ACM, New York, 2020, pp.~367--381, \texttt{doi:10.1145/3372885.3373824}.
+
+\bibitem{NeumannNeumann1951}
+B.~H.~Neumann and H.~Neumann, \emph{Zwei Klassen charakteristischer Untergruppen und ihre Faktorgruppen}, Math.\ Nachr.\ \textbf{4} (1950/1951), no.~1--6, 106--125, \texttt{doi:10.1002/mana.19500040112}.
+
+\bibitem{Nielsen1921}
+J.~Nielsen, \emph{Om Regning med ikke-kommutative Faktorer og dens Anvendelse i Gruppeteorien}, Mat.\ Tidsskr.~B (1921), 77--94.
+
+\bibitem{MO207226}
+Pablo, \emph{Primitive elements in a free group}, MathOverflow question~207226 (asked May~21, 2015; edited May~22, 2015), \url{https://mathoverflow.net/questions/207226}.
+
+\bibitem{Schreier1927}
+O.~Schreier, \emph{Die Untergruppen der freien Gruppen}, Abh.\ Math.\ Sem.\ Univ.\ Hamburg \textbf{5} (1927), no.~1, 161--183, \texttt{doi:10.1007/BF02952517}.
+
+\bibitem{Stallings1983}
+J.~R.~Stallings, \emph{Topology of finite graphs}, Invent.\ Math.\ \textbf{71} (1983), no.~3, 551--565, \texttt{doi:10.1007/BF02095993}.
+
+\bibitem{Takahasi1951}
+M.~Takahasi, \emph{Note on chain conditions in free groups}, Osaka Math.\ J.\ \textbf{3} (1951), no.~2, 221--225, \texttt{doi:10.18910/5052}.
+
+\end{thebibliography}
+
+\end{document}
